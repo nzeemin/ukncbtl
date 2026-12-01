@@ -67,7 +67,7 @@ WNDPROC m_wndprocDisasmToolWindow = NULL;  // Old window proc address of the Too
 HWND m_hwndDisasmViewer = (HWND) INVALID_HANDLE_VALUE;
 
 bool m_okDisasmProcessor = false;  // true - CPU, false - PPU
-uint16_t m_wDisasmBaseAddr = 0;
+uint16_t m_wDisasmBaseAddr = 0;  // PC at the last update; the view draws the saved state, not the live one
 int m_nDisasmCurrentLineIndex   = -1;  // Line index for PC address
 int m_nDisasmSelectedLineIndex  = -1;  // Line selected by user
 
@@ -98,7 +98,7 @@ void DisasmView_OnRButtonDown(int mousex, int mousey);
 void DisasmView_CopyToClipboard(WPARAM command);
 BOOL DisasmView_ParseSubtitles();
 void DisasmView_DoDraw(HDC hdc);
-int  DisasmView_DrawDisassemble(HDC hdc, const CProcessor* pProc, uint16_t current, uint16_t previous);
+int  DisasmView_DrawDisassemble(HDC hdc, uint16_t current, uint16_t previous);
 
 
 //////////////////////////////////////////////////////////////////////
@@ -771,11 +771,9 @@ void DisasmView_DoDraw(HDC hdc)
     COLORREF colorOld = SetTextColor(hdc, GetSysColor(COLOR_WINDOWTEXT));
     SetBkMode(hdc, TRANSPARENT);
 
-    CProcessor* pDisasmPU = (m_okDisasmProcessor) ? g_pBoard->GetCPU() : g_pBoard->GetPPU();
-
     // Draw disassembly for the current processor
     uint16_t prevPC = (m_okDisasmProcessor) ? g_wEmulatorPrevCpuPC : g_wEmulatorPrevPpuPC;
-    int yFocus = DisasmView_DrawDisassemble(hdc, pDisasmPU, m_wDisasmBaseAddr, prevPC);
+    int yFocus = DisasmView_DrawDisassemble(hdc, m_wDisasmBaseAddr, prevPC);
 
     SetTextColor(hdc, colorOld);
     SelectObject(hdc, hOldFont);
@@ -806,7 +804,7 @@ void DisasmView_DrawBreakpoint(HDC hdc, int x, int y, int size)
     VERIFY(::DeleteObject(hBreakBrush));
 }
 
-int DisasmView_DrawDisassemble(HDC hdc, const CProcessor* pProc, uint16_t current, uint16_t previous)
+int DisasmView_DrawDisassemble(HDC hdc, uint16_t current, uint16_t previous)
 {
     int result = -1;
     m_nDisasmCurrentLineIndex = -1;
@@ -824,10 +822,10 @@ int DisasmView_DrawDisassemble(HDC hdc, const CProcessor* pProc, uint16_t curren
     COLORREF colorJump = Settings_GetColor(ColorDebugJump);
     ::SetTextColor(hdc, colorText);
 
-    uint16_t proccurrent = pProc->GetPC();
-    // The window is always built around PC (DisasmView_OnUpdate), so the PC row is the row DISASMVIEW_ROWS_BEFORE_PC:
+    // Draw the state saved by DisasmView_OnUpdate, not the live one: the view repaints while the emulator runs.
+    // The window is built around the saved PC, so the PC row is the row DISASMVIEW_ROWS_BEFORE_PC:
     // the current-line bar and the PC marker rely on this
-    ASSERT(current == proccurrent);
+    uint16_t proccurrent = current;
 
     // Draw breakpoint zone
     COLORREF colorBreakptZone = Settings_GetColor(ColorDebugBreakptZone);
