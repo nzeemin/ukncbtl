@@ -632,6 +632,18 @@ public:
         }
     }
 
+    // The old CRT of the application toolset (v120) prints three digits of the exponent (e-039), the newer one two (e-39);
+    // the tests compare the two digit form
+    static void NormalizeExponent(TCHAR* buffer)
+    {
+        TCHAR* pe = _tcschr(buffer, _T('e'));
+        if (pe == nullptr)
+            return;
+        TCHAR* pdigits = pe + 2;  // after "e-" or "e+"
+        while (_tcslen(pdigits) > 2 && *pdigits == _T('0'))
+            memmove(pdigits, pdigits + 1, (_tcslen(pdigits)) * sizeof(TCHAR));
+    }
+
     TEST_METHOD(Disasm_FloatToStringLimits)
     {
         struct FloatCase { uint16_t high; uint16_t low; const TCHAR* expected; };
@@ -641,12 +653,12 @@ public:
             { 0141020, 0000000, _T("-9") },           // sign bit
             { 0100000, 0000000, _T("0") },            // zero exponent is real zero whatever the sign and mantissa
             { 0000177, 0177777, _T("0") },
-            { 0000200, 0000000, _T("2.938736e-039") },  // the smallest number
-            { 0100200, 0000000, _T("-2.938736e-039") },
-            { 0000600, 0000000, _T("1.1754944e-038") },  // exponent 3, the smallest one the bit trick handles
-            { 0000400, 0000000, _T("5.877472e-039") },  // exponent 2, IEEE denormal
-            { 0077777, 0177777, _T("1.7014117e+038") },  // the largest number
-            { 0177777, 0177777, _T("-1.7014117e+038") },
+            { 0000200, 0000000, _T("2.938736e-39") },  // the smallest number
+            { 0100200, 0000000, _T("-2.938736e-39") },
+            { 0000600, 0000000, _T("1.1754944e-38") },  // exponent 3, the smallest one the bit trick handles
+            { 0000400, 0000000, _T("5.877472e-39") },  // exponent 2, IEEE denormal
+            { 0077777, 0177777, _T("1.7014117e+38") },  // the largest number
+            { 0177777, 0177777, _T("-1.7014117e+38") },
         };
         for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
         {
@@ -654,6 +666,7 @@ public:
             _stprintf_s(msg, _T("float %06o %06o"), (unsigned int) cases[i].high, (unsigned int) cases[i].low);
             TCHAR buffer[32];
             Disasm_FloatToString(cases[i].high, cases[i].low, buffer, sizeof(buffer) / sizeof(TCHAR));
+            NormalizeExponent(buffer);
             Assert::AreEqual(cases[i].expected, buffer, msg);
         }
     }
